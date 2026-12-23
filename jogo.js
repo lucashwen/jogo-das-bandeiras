@@ -70,7 +70,9 @@ function inicio() {
 
 /* ---- níveis ---- */
 const POR_NIVEL = 10;
-const recordes = ler('niveis', {});
+const recordes = ler('niveis', {}), tempos = ler('tempos', {}); // melhores acertos e melhores tempos (em segundos)
+const modoAtual = () => document.querySelector('[name=modo]:checked').value;
+const minutos = t => `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
 let grupo = null; // continente aberto: { id, nome, ps, niveis }
 function dividir(ps) {
   const ordem = [...FAMOSAS, ...MEDIAS], peso = p => (ordem.indexOf(p.id) + 1) || 999;
@@ -87,20 +89,26 @@ function abrirNiveis(id, nome, ps) {
     caps.forEach(p => { const i = el('img'); i.src = img(p.id); i.alt = ''; m.append(i); });
     b.append(m, el('b', '', titulo), el('small', '', texto)); return b;
   };
+  const melhor = n => { const t = tempos[`${id}-${n}-${modoAtual()}`]; return t == null ? '' : ` · ${minutos(t)}`; };
   $('lista-niveis').replaceChildren(
-    cartao('Todas seguidas', `${ps.length} bandeiras, uma atrás da outra`, grupo.niveis.flat().slice(0, 6), () => comecar(ps)),
+    cartao('Todas seguidas', `${ps.length} bandeiras, uma atrás da outra${melhor('todas')}`, grupo.niveis.flat().slice(0, 6), () => comecar(ps)),
     ...grupo.niveis.map((n, i) => {
       const m = recordes[`${id}-${i}`];
-      return cartao(`Nível ${i + 1}`, m == null ? `${n.length} bandeiras` : m >= n.length ? 'Completo!' : `Melhor: ${m} de ${n.length}`, n.slice(0, 3), () => comecar(n, i));
+      return cartao(`Nível ${i + 1}`, (m == null ? `${n.length} bandeiras` : m >= n.length ? 'Completo!' : `${m} de ${n.length}`) + melhor(i), n.slice(0, 3), () => comecar(n, i));
     }));
   tela('niveis');
 }
 
 // passa por todas as bandeiras recebidas; nivel só vem quando é um nível do continente
 function comecar(ps, nivel) {
-  r = { ps, nivel, fila: embaralhar(ps), i: 0, certas: 0, erradas: [], modo: document.querySelector('[name=modo]:checked').value };
-  tela('jogo'); pergunta();
+  r = { ps, nivel, fila: embaralhar(ps), i: 0, certas: 0, erradas: [], modo: modoAtual(), inicio: Date.now(), ops: new Map() };
+  document.querySelector('.palco').hidden = r.modo === 'bandeiras';
+  tela('jogo'); cronometro(); pergunta();
 }
+
+const segundos = () => (Date.now() - r.inicio) / 1000 | 0;
+function cronometro() { if (r && !$('jogo').hidden) $('cronometro').textContent = minutos(segundos()); }
+setInterval(cronometro, 250);
 
 function aviso(txt = '', cls = '') { $('aviso').textContent = txt; $('aviso').className = cls; }
 function placar() {
@@ -113,8 +121,9 @@ function pergunta() {
   const p = r.p = r.fila[r.i]; r.feito = false; r.errou = false;
   aviso(); placar(); $('acoes').replaceChildren();
   const b = $('bandeira'); b.classList.remove('hastear'); b.src = img(p.id); void b.offsetWidth; b.classList.add('hastear');
-  if (r.fila[r.i + 1]) new Image().src = img(r.fila[r.i + 1].id);
-  r.modo === 'letras' ? montarLetras(p) : montarOpcoes(p);
+  const depois = r.fila[r.i + 1]; // já deixa carregadas as próximas imagens
+  if (depois) (r.modo === 'bandeiras' ? sortear(depois) : [depois]).forEach(x => { new Image().src = img(x.id); });
+  ({ bandeiras: montarBandeiras, letras: montarLetras }[r.modo] || montarOpcoes)(p);
 }
 
 function resolver(acertou) {
@@ -133,12 +142,18 @@ function parecido(a, b) {
   let inicio = 0; while (inicio < 5 && a[inicio] && a[inicio] === b[inicio]) inicio++;
   return 2 * [...x].filter(q => y.has(q)).length / (x.size + y.size) + inicio * .12;
 }
-function montarOpcoes(p) {
-  // erradas: até 2 com bandeira parecida, o resto com nome parecido
+// erradas: primeiro as de bandeira parecida, o resto com nome parecido
+function sortear(p) {
+  if (r.ops.has(p)) return r.ops.get(p);
+  const maximo = r.modo === 'bandeiras' ? 3 : 2;
   const rivais = lista.filter(x => x !== p && !gemeas(x.id, p.id));
-  const bandeira = embaralhar(rivais.filter(x => PARECIDAS.some(g => g.includes(p.id) && g.includes(x.id)))).slice(0, 2);
+  const bandeira = embaralhar(rivais.filter(x => PARECIDAS.some(g => g.includes(p.id) && g.includes(x.id)))).slice(0, maximo);
   const nome = rivais.filter(x => !bandeira.includes(x)).sort((a, b) => parecido(p.nome, b.nome) - parecido(p.nome, a.nome)).slice(0, 4);
   const ops = embaralhar([p, ...bandeira, ...embaralhar(nome)].slice(0, 4));
+  r.ops.set(p, ops); return ops;
+}
+function montarOpcoes(p) {
+  const ops = sortear(p);
   const g = el('div', 'opcoes');
   ops.forEach(o => {
     const b = botao('opcao', o.nome, () => {
@@ -151,6 +166,23 @@ function montarOpcoes(p) {
     g.append(b);
   });
   $('resposta').replaceChildren(g);
+}
+
+/* ---- achar a bandeira: nome em cima, 4 bandeiras embaixo ---- */
+function montarBandeiras(p) {
+  const ops = sortear(p), g = el('div', 'opcoes duas');
+  ops.forEach((o, i) => {
+    const b = botao('opcao band', null, () => {
+      if (r.feito) return;
+      const ok = o === p; resolver(ok);
+      [...g.children].forEach((c, k) => c.classList.add(ops[k] === p ? 'certo' : c === b ? 'errado' : 'apagada'));
+      if (ok) { aviso('Acertou!', 'certo'); timer = setTimeout(proxima, 700); }
+      else { aviso(`Essa que você tocou é: ${o.nome}`, 'errado'); $('acoes').replaceChildren(botao('botao', 'Próxima bandeira', proxima)); timer = setTimeout(proxima, 2200); }
+    });
+    const m = el('img'); m.src = img(o.id); m.alt = ''; b.append(m); b.setAttribute('aria-label', `Bandeira ${i + 1}`);
+    g.append(b);
+  });
+  $('resposta').replaceChildren(el('h1', 'pais', p.nome), g);
 }
 
 /* ---- montar o nome ---- */
@@ -208,11 +240,15 @@ function fim() {
   const n = r.certas + r.erradas.length, { ps, erradas, certas, nivel } = r;
   const { id, nome, ps: todas, niveis } = grupo, voltar = () => abrirNiveis(id, nome, todas);
   if (!n) return voltar();
+  const tempo = segundos(), oficial = n === ps.length && (nivel != null || ps === todas), ct = `${id}-${nivel ?? 'todas'}-${r.modo}`, antes = tempos[ct];
+  let relogio = `Tempo: ${minutos(tempo)}`;
+  if (oficial && (antes == null || tempo < antes)) { tempos[ct] = tempo; gravar('tempos', tempos); if (antes != null) relogio += ' (novo recorde!)'; }
+  else if (oficial) relogio += ` (seu melhor: ${minutos(antes)})`;
   const acabou = nivel != null && n === ps.length, chave = `${id}-${nivel}`;
   if (acabou && certas > (recordes[chave] ?? -1)) { recordes[chave] = certas; gravar('niveis', recordes); }
   const seguinte = acabou && niveis[nivel + 1];
   $('fim-titulo').textContent = nivel == null ? `${certas} de ${n}` : `Nível ${nivel + 1}: ${certas} de ${n}`;
-  $('fim-texto').textContent = erradas.length ? 'Estas foram as que você errou:' : 'Você acertou todas!';
+  $('fim-texto').replaceChildren(el('b', '', relogio), el('br'), erradas.length ? 'Estas foram as que você errou:' : 'Você acertou todas!');
   $('erradas').replaceChildren(...erradas.map(p => figura(p)));
   $('fim-acoes').replaceChildren(
     ...(seguinte ? [botao('botao', `Ir para o nível ${nivel + 2}`, () => comecar(seguinte, nivel + 1))] : []),
@@ -236,7 +272,7 @@ $('modo').onchange = e => gravar('modo', e.target.value);
 addEventListener('keydown', e => {
   if (!r || $('jogo').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   if (r.feito) { if (e.key === 'Enter' && $('acoes').firstChild) { e.preventDefault(); proxima(); } return; }
-  if (r.modo === 'opcoes') { if (/^[1-4]$/.test(e.key)) $('resposta').querySelectorAll('.opcao')[e.key - 1].click(); }
+  if (r.modo !== 'letras') { if (/^[1-4]$/.test(e.key)) $('resposta').querySelectorAll('.opcao')[e.key - 1].click(); }
   else if (e.key === 'Backspace' || /^\p{L}$/u.test(e.key)) r.tecla(e.key);
 });
 mostrarSom(); inicio();
