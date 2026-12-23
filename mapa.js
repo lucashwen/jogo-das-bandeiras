@@ -3,6 +3,9 @@
 const MAPAS = 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-';
 const ISO = 'af004 bd050 bt064 in356 ir364 mv462 np524 pk586 lk144 sa682 am051 az031 bh048 qa634 ae784 ge268 ye887 iq368 il376 jo400 kw414 lb422 om512 ps275 sy760 tr792 bn096 kh116 ph608 id360 la418 my458 mm104 sg702 th764 tl626 vn704 kz398 kg417 tj762 tm795 uz860 cn156 kp408 kr410 jp392 mn496 za710 bw072 sz748 ls426 na516 ao024 cm120 td148 ga266 gq226 cf140 cd180 cg178 st678 ss728 dz012 eg818 ly434 ma504 sd729 tn788 bj204 bf854 cv132 ci384 gm270 gh288 gn324 gw624 lr430 ml466 mr478 ne562 ng566 sn686 sl694 tg768 bi108 km174 dj262 er232 et231 mg450 mw454 mu480 mz508 ke404 rw646 sc690 so706 tz834 ug800 zm894 zw716 al008 ba070 bg100 hr191 mk807 me499 ro642 rs688 de276 be056 fr250 li438 lu442 mc492 nl528 ch756 ad020 cy196 es724 gr300 it380 mt470 pt620 sm674 va336 at040 sk703 si705 hu348 pl616 cz203 by112 md498 ru643 ua804 dk208 ee233 fi246 ie372 is352 lv428 lt440 no578 gb826 se752 ag028 bs044 bb052 cu192 dm212 gd308 ht332 jm388 do214 lc662 kn659 vc670 tt780 ar032 bo068 br076 cl152 co170 ec218 gy328 py600 pe604 sr740 uy858 ve862 bz084 cr188 sv222 gt320 hn340 ni558 pa591 ca124 us840 mx484 au036 nz554 fj242 sb090 pg598 vu548 mh584 fm583 nr520 pw585 ki296 ws882 to776 tv798'.split(' ');
 const porNumero = Object.fromEntries(ISO.map(x => [x.slice(2), lista.find(p => p.id === x.slice(0, 2))]));
+// territórios que não são países: contam como o país que governa cada um
+const DONOS = { us: '580 850 316 016 630', gb: '239 086 654 612 660 238 136 060 092 796 500 832 831 833', fr: '666 876 663 652 258 540 260', nl: '533 531 534', dk: '304 234', nz: '570 184', au: '334 574 Indian', cn: '446 344', fi: '248' };
+const donoDe = Object.fromEntries(Object.entries(DONOS).flatMap(([id, n]) => n.split(' ').map(x => [x, lista.find(p => p.id === id)])));
 
 // o mundo inteiro mede 1000 de largura (projeção de Mercator)
 const mundoX = lon => (lon + 180) / .36;
@@ -19,7 +22,8 @@ async function carregarMapa(detalhe) {
   const paises = new Map();
   t.objects.countries.geometries.forEach((g, i) => {
     if (g.id === '010' || !g.arcs) return; // sem a Antártida
-    const chave = g.id || 'x' + i, c = paises.get(chave) || { p: porNumero[g.id], aneis: [] };
+    const dono = donoDe[g.id || g.properties.name.split(' ')[0]];
+    const chave = g.id || 'x' + i, c = paises.get(chave) || { p: porNumero[g.id] || dono, territorio: !!dono, aneis: [] };
     (g.type === 'Polygon' ? [g.arcs] : g.arcs).forEach(pol => pol.forEach(a => c.aneis.push(emendar(anel(a)))));
     paises.set(chave, c);
   });
@@ -73,7 +77,7 @@ function desenhoDe(aneis, folga) {
   const encaixar = ([x0, y0, x1, y1], f = 1) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: Math.min(L / (x1 - x0), A / (y1 - y0)) * f });
   const vistaInicial = () => { const [o, s, l, n] = VISTAS[grupo.id] || VISTAS.mundo; return encaixar([mundoX(o), mundoY(n), mundoX(l), mundoY(s)]); };
   const noTela = (x, y) => [(x - v.x) * v.s + L / 2, (y - v.y) * v.s + A / 2];
-  const temPonto = c => c.p && c.tam * v.s < 12 && v.s >= menor() * 5; // bolinha nos países minúsculos, só com zoom
+  const temPonto = c => c.p && !c.territorio && c.tam * v.s < 12 && v.s >= menor() * 5; // bolinha nos países minúsculos, só com zoom
 
   const redesenhar = () => { if (!pedido) pedido = requestAnimationFrame(() => { pedido = 0; pintarMapa(); }); };
   const pintarMapa = () => {
@@ -120,7 +124,7 @@ function desenhoDe(aneis, folga) {
   };
   const errar = texto => {
     r.mapa.set(r.p, 'errado'); resolver(false); aviso(texto, 'errado');
-    const c = paises.find(q => q.p === r.p), q = encaixar(c.foco, .3); q.s = Math.min(q.s, menor() * 45); voar(q, 900);
+    const c = paises.find(q => q.p === r.p && !q.territorio), q = encaixar(c.foco, .3); q.s = Math.min(q.s, menor() * 45); voar(q, 900);
     pe.replaceChildren(botao('botao', 'Próximo país', proxima)); timer = setTimeout(proxima, 3600);
   };
   const tocar = (x, y) => {
@@ -130,7 +134,7 @@ function desenhoDe(aneis, folga) {
     if (!c.p) return aviso('Esse lugar não está no jogo. Tente outro.');
     if (r.mapa.has(c.p)) return aviso(`${c.p.nome} já foi. Tente outro.`);
     if (c.p === r.p) { r.mapa.set(c.p, 'certo'); resolver(true); aviso('Acertou!', 'certo'); pe.replaceChildren(); redesenhar(); timer = setTimeout(proxima, 900); }
-    else { tocado = c; errar(`Você tocou em: ${c.p.nome}`); }
+    else { tocado = c; errar(`Você tocou em: ${c.p.nome}${c.territorio ? ' (território)' : ''}`); }
   };
 
   // dedos e mouse: arrastar, pinça, rodinha e toque
