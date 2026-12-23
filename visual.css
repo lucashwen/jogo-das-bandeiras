@@ -1,0 +1,51 @@
+/* Acabamento: fundo de globo, cartões com faixa de bandeiras, botões com relevo */
+:root{--ceu:#b4e1ea;--borda:#12303b2e;--certo-b:#0e5530;--errado-b:#8f2314}
+body{background:var(--ceu) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 800' fill='none' stroke='%23fff' stroke-opacity='.42' stroke-width='2.5'%3E%3Ccircle cx='400' cy='400' r='396'/%3E%3Cellipse cx='400' cy='400' rx='270' ry='396'/%3E%3Cellipse cx='400' cy='400' rx='130' ry='396'/%3E%3Cpath d='M400 4v792M4 400h792M57 202h686M57 598h686M190 65h420M190 735h420'/%3E%3C/svg%3E") no-repeat center -210px/760px fixed}
+h1{letter-spacing:-.035em}
+.cartaz,.regiao,.opcao,.botao,.letra{transition:transform .12s,box-shadow .12s}
+
+/* capa */
+#capa h1{font-size:clamp(2.4rem,11.5vw,4rem)}
+.cartaz{border-radius:26px;box-shadow:inset 0 -7px 0 var(--borda);min-height:min(23dvh,205px);padding:18px 18px 22px}
+.cartaz b{font-size:1.75rem}.cartaz small{font-weight:700}
+.azul{background:#1f7f96;color:#fff}.escuro{box-shadow:inset 0 -7px 0 #0006}
+.cartaz:active{transform:translateY(4px);box-shadow:inset 0 -3px 0 var(--borda)}
+#capa-bandeiras img{width:min(27vw,126px);border-width:4px;border-radius:9px;right:18px;top:14px;box-shadow:0 3px 0 var(--borda)}
+#capa-bandeiras img:nth-child(1){transform:translate(-66%,0) rotate(-13deg)}
+#capa-bandeiras img:nth-child(2){transform:translate(-33%,3px) rotate(-3deg)}
+#capa-bandeiras img:nth-child(3){transform:translate(0,10px) rotate(8deg)}
+#capa-mapa{width:min(43%,290px);right:14px;top:12px}
+
+/* continentes e níveis: as bandeiras viram a faixa do cartão */
+#regioes,#lista-niveis{gap:14px}
+.regiao{border-radius:20px;overflow:hidden;padding:0 14px 18px;gap:5px;align-content:start;box-shadow:inset 0 -6px 0 var(--borda)}
+.regiao .mini{margin:0 -14px 8px;gap:3px;height:66px}
+.regiao .mini img{flex:1;width:0;min-width:0;height:100%;border-radius:0;box-shadow:inset 0 0 0 1px var(--borda)}
+.regiao b{font-size:1.3rem}
+#regioes .regiao:first-child .mini,.larga .mini{height:58px}
+.regiao .estrelas{font-size:1.6rem;margin-top:2px}
+.regiao:active{transform:translateY(3px);box-shadow:inset 0 -2px 0 var(--borda)}
+
+/* jogo */
+.opcao,.botao,.letra{box-shadow:inset 0 -5px 0 var(--borda)}
+.opcao{border-radius:18px;padding-bottom:20px}
+.band{padding:10px 10px 15px}
+.opcao:active,.botao:active,.letra:active{transform:translateY(3px);box-shadow:inset 0 -2px 0 var(--borda)}
+.opcao.certo{box-shadow:inset 0 -5px 0 var(--certo-b);animation:pulo .35s}
+.opcao.errado{box-shadow:inset 0 -5px 0 var(--errado-b)}
+.icone{background:#fff;box-shadow:inset 0 -4px 0 var(--borda)}
+.trilho,#meta,.prazo{background:#fff}
+.trilho i{border-radius:9px}
+#meta{height:14px}#meta b{font-size:1.9rem;color:#8bb0ba;-webkit-text-stroke:5px #fff;paint-order:stroke fill}#meta b.cheia{color:#e89a00;animation:pulo .4s}
+.prazo{height:10px}
+.capital{font-weight:700}
+.mapa{border-radius:22px;border-width:4px;height:calc(100dvh - 246px)}
+.seg label:nth-of-type(3){border-radius:0 14px 14px 0;padding-right:4px}
+
+/* fim */
+#fim-texto .estrelas{font-size:4rem;margin:6px 0}
+#fim .estrelas i.cheia{animation:estrela .5s both}#fim .estrelas i:nth-child(2){animation-delay:.15s}#fim .estrelas i:nth-child(3){animation-delay:.3s}
+@keyframes pulo{40%{transform:scale(1.06)}}
+#meta b.cheia{animation-name:pulo-meta}@keyframes pulo-meta{40%{transform:translate(-50%,-52%) scale(1.5)}}
+#fim .estrelas i{display:inline-block}@keyframes estrela{from{transform:scale(0) rotate(-70deg)}70%{transform:scale(1.25)}}
+@media(prefers-reduced-motion:reduce){*{animation-delay:0s!important}.opcao,#meta b,#fim .estrelas i{animation:none!important}}
