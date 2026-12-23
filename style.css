@@ -19,7 +19,13 @@ h2{font-size:1.15rem;font-weight:700;margin-top:6px}
 .seg input:checked+span{background:var(--tinta);color:#fff}
 #regioes,#lista-niveis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .regiao{background:var(--papel);border-radius:16px;padding:12px;text-align:left;display:grid;gap:8px}
-.regiao:first-child{grid-column:1/-1;background:var(--sol)}
+.estrelas{display:flex;gap:2px;font-size:1.35rem;line-height:1}.estrelas i{font-style:normal;color:#12303b38}.estrelas i.cheia{color:#e89a00}
+#meta{position:relative;height:12px;margin:6px 14px 10px 0;border-radius:9px;background:#12303b26}#meta i{position:absolute;inset:0 auto 0 0;border-radius:9px;background:var(--sol);transition:width .3s}
+#meta b{position:absolute;top:50%;transform:translate(-50%,-52%);font-size:1.6rem;line-height:1;color:#7fa9b3}#meta b.cheia{color:#e89a00}#meta b:nth-child(2){left:50%}#meta b:nth-child(3){left:80%}#meta b:nth-child(4){left:100%}
+.capital{text-align:center;margin:-4px 0 10px}.prazo{height:8px;border-radius:9px;background:#12303b26;overflow:hidden;margin-bottom:12px}.prazo i{display:block;height:100%;background:var(--tinta);transform-origin:left;animation:prazo linear forwards}.prazo.parado i{animation-play-state:paused}@keyframes prazo{to{transform:scaleX(0)}}
+.ajudas button{font-size:.95rem;padding:0 8px}.ajudas button:disabled{opacity:.45}
+#fim-texto .estrelas{display:inline-flex;font-size:2.6rem}
+#regioes .regiao:first-child,.larga{grid-column:1/-1;background:var(--sol)}
 .regiao b{font-size:1.15rem;font-weight:800;line-height:1.1}
 .regiao small{font-size:.88rem;font-variant-numeric:tabular-nums}
 .regiao .mini{display:flex;gap:5px}.mini img{width:32px;height:24px;border-radius:3px;box-shadow:0 0 0 1px #12303b26;object-fit:cover}
