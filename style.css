@@ -25,6 +25,10 @@ h2{font-size:1.15rem;font-weight:700;margin-top:6px}
 .regiao .mini{display:flex;gap:5px}.mini img{width:32px;height:24px;border-radius:3px;box-shadow:0 0 0 1px #12303b26;object-fit:cover}
 .regiao:active,.opcao:active,.botao:active,.letra:active{transform:scale(.97)}
 .link{text-decoration:underline;text-underline-offset:4px;font-weight:700;padding:12px}
+.pais{text-align:center;padding:18px 0 22px;min-height:2.9em;display:grid;place-content:center;overflow-wrap:anywhere}
+.opcoes.duas{grid-template-columns:1fr 1fr;gap:12px}
+.band{padding:8px}.band img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;filter:drop-shadow(0 0 1px #12303b88)}
+.seg span{line-height:1.15;height:100%;display:grid!important;place-items:center}
 .barra{display:flex;align-items:center;gap:12px}.barra h1{font-size:1.5rem}
 .barra span{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .icone{width:44px;height:44px;flex:none;border-radius:50%;background:var(--ceu2);font-size:1.15rem;font-weight:700;display:grid;place-items:center}
