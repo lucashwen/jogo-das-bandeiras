@@ -62,12 +62,6 @@ function numero(n) {
   if (notas && n) return s.val[sel] ? dizer('Apague o número antes de anotar.') : mudar(sel, 0, s.nota[sel] ^ 1 << n);
   if (n || s.val[sel] || s.nota[sel]) mudar(sel, s.val[sel] === n ? 0 : n, 0);
 }
-function dica() {
-  if (s.fim) return;
-  const erradas = [...Array(81).keys()].filter(i => s.val[i] !== s.sol[i]);
-  const i = erradas.includes(sel) ? sel : embaralhar(erradas)[0];
-  sel = i; mudar(i, s.sol[i], 0);
-}
 
 for (let i = 0; i < 81; i++) $('tabuleiro').append(botao('cel', '', () => { if (!s.fim) { sel = i; dizer(''); desenhar(); } }));
 for (let n = 1; n < 10; n++) $('numeros').append(botao('letra', n, () => numero(n)));
@@ -78,7 +72,6 @@ $('sud-novo').onclick = () => { dizer(''); novo($('nivel').value); };
 $('nivel').onchange = () => { $('sud-novo').focus(); dizer('Toque em Novo jogo para começar nesse nível.'); };
 $('sud-notas').onclick = () => { notas = !notas; desenhar(); };
 $('sud-apagar').onclick = () => numero(0);
-$('sud-dica').onclick = dica;
 $('sud-voltar').onclick = () => { const h = !s.fim && s.hist.pop(); if (h) { [sel, s.val[h[0]], s.nota[h[0]]] = [h[0], h[1], h[2]]; dizer(''); salvar(); desenhar(); } };
 setInterval(() => { if (s && !s.fim && !$('sudoku').hidden && !document.hidden) { s.tempo++; $('tempo').textContent = relogio(s.tempo); if (s.tempo % 5 === 0) salvar(); } }, 1000);
 addEventListener('keydown', e => {
