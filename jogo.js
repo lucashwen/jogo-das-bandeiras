@@ -12,7 +12,9 @@ const REGIOES = [
   ['oceania', 'Oceania', ['au','fj','ki'], p => p.reg === 'oceania'],
 ];
 // bandeiras praticamente iguais: nunca aparecem juntas nas opções
-const GEMEAS = [['td','ro'], ['id','mc']];
+const GEMEAS = [['td','ro'], ['id','mc'], ['nl','lu'], ['sv','ni'], ['sv','hn'], ['au','nz']];
+// cores de cada bandeira, na ordem de paises.js: v vermelho, a amarelo, l laranja, g verde, z azul, c azul-claro, b branco, p preto
+const CORES = 'pgv gv avb lgb vgb vg bvz gb valg gb vza cgv vb vb vgbp bv vbp vpb bz vpgb gvpb vbg vbg pgvb gpbv vb abpv zvb zvba vb vzb vbz avgb bv vzb vpa va cag va bvg gv cbgv v vzb bpzv bv vca gvzbpa cpb zvapb bzg vgzb vpa gav zav gaz gvbc gzabv cva agv gav cpgvb bgv vpb pvg v vpgb vb gav vg zbv lbg vzgb vga vag vag vbz gav gva lgb gb gva gbc gav bvg gazbv cgb vgca gvaz bvg vgp vazg zavpb vpgb cag vzabg cb pgca apvb glvp gavbp vp zab bgv vzb va val zav bvz pva pav zbv vz vbc vb vbz vb zavl bl va cb gbv vb vga bcg ab vb vbz zvb vbg bv bvz vgb vzal bzv ca vb cpb bz gbl zbv vb agv vzb vbz za vpcab zpa za zvb gvabp vag zv agp vzb capb pgva agz vpb cb vga gaz vbz azv avzl gvabp vzb vb gvb bza avz zvbg zbv zb cb zb cb bzv vb vbz gvb zbv zvb cvbz zgab pva vgpa zbl z za ca vbza vz vb cvbz'.split(' ');
 // bandeiras que dá para confundir: aparecem como opção uma da outra
 const PARECIDAS = `ie ci it|in ne|nl lu py hr|ru sk si rs|no is dk se fi|au nz fj tv gb|pl mc id sg|at lv pe lb|be de|be td ro md ad|co ec ve
 ar uy hn sv ni gt|ml gn sn cm|gh bo et lt|eg iq sy ye|jo ps sd kw ae|qa bh|tr tn mv pk|cu cz ph bs|us lr my cl|jp bd pw|th cr kp|hu bg ir tj|it mx hu
@@ -157,15 +159,22 @@ function parecido(a, b) {
   let inicio = 0; while (inicio < 5 && a[inicio] && a[inicio] === b[inicio]) inicio++;
   return 2 * [...x].filter(q => y.has(q)).length / (x.size + y.size) + inicio * .12;
 }
-// erradas: primeiro as de bandeira parecida, o resto com nome parecido
+// posição de cada país, do mais fácil ao mais difícil
+const ORDEM = (o => new Map([...lista].sort((a, b) => ((o.indexOf(a.id) + 1) || 999) - ((o.indexOf(b.id) + 1) || 999)).map((p, i) => [p, i])))([...FAMOSAS, ...MEDIAS]);
+const cores = p => CORES[lista.indexOf(p)];
+// de 0 a 1: quanto as cores de duas bandeiras combinam
+const mesmasCores = (a, b) => { const x = cores(a), y = cores(b), n = [...x].filter(c => y.includes(c)).length; return n / (x.length + y.length - n); };
+// erradas: sempre da mesma dificuldade do país certo, com bandeira, nome ou região parecidos, e nunca duas iguais
 function sortear(p) {
   if (r.ops.has(p)) return r.ops.get(p);
-  const maximo = r.modo === 'bandeiras' ? 3 : 2;
-  const rivais = lista.filter(x => x !== p && !gemeas(x.id, p.id));
-  const bandeira = embaralhar(rivais.filter(x => PARECIDAS.some(g => g.includes(p.id) && g.includes(x.id)))).slice(0, maximo);
-  const nome = rivais.filter(x => !bandeira.includes(x)).sort((a, b) => parecido(p.nome, b.nome) - parecido(p.nome, a.nome)).slice(0, 4);
-  const ops = embaralhar([p, ...bandeira, ...embaralhar(nome)].slice(0, 4));
-  r.ops.set(p, ops); return ops;
+  const lugar = ORDEM.get(p), ops = [p], cabe = x => !ops.includes(x) && !ops.some(o => gemeas(o.id, x.id));
+  const por = (a, max) => { for (const x of a) if (ops.length < max && cabe(x)) ops.push(x); };
+  // parecidas de verdade; se a certa é difícil, uma muito famosa não entra
+  por(embaralhar(lista.filter(x => PARECIDAS.some(g => g.includes(p.id) && g.includes(x.id)) && ORDEM.get(x) > lugar - 45)), 3);
+  const perto = [...lista].sort((a, b) => Math.abs(ORDEM.get(a) - lugar) - Math.abs(ORDEM.get(b) - lugar)).slice(1, 36);
+  const nota = new Map(perto.map(x => [x, mesmasCores(p, x) + (r.modo === 'bandeiras' ? 0 : parecido(p.nome, x.nome)) + (x.reg === p.reg ? .25 : 0) + Math.random() * .35]));
+  por(perto.sort((a, b) => nota.get(b) - nota.get(a)), 4);
+  const fim = embaralhar(ops); r.ops.set(p, fim); return fim;
 }
 // tela de escolha: bandeira em cima e 4 nomes, ou nome em cima e 4 bandeiras
 const TEMPO = 20; // segundos por pergunta
