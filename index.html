@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!-- Bandeiras: flag-icons (MIT). Regiões: mledoze/countries (ODbL). -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Que Bandeira É Essa?</title>
+<meta name="description" content="Jogo de adivinhar o país pela bandeira. 195 países, sem vidas.">
+<meta name="theme-color" content="#a9dbe6">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M7 3v27' stroke='%2312303b' stroke-width='3' stroke-linecap='round'/><path d='M9 5h19l-5 6 5 6H9z' fill='%23ffc531'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <section id="inicio" class="tela">
+    <header class="topo-inicio">
+      <h1>Que bandeira é essa?</h1>
+      <p>Sem vidas. Errou, continua jogando.</p>
+    </header>
+    <fieldset class="seg" id="modo"><legend>Como responder</legend>
+      <label><input type="radio" name="modo" value="opcoes" checked><span>4 opções</span></label>
+      <label><input type="radio" name="modo" value="letras"><span>Montar o nome</span></label>
+    </fieldset>
+    <fieldset class="seg" id="qtd"><legend>Quantas bandeiras</legend>
+      <label><input type="radio" name="qtd" value="10" checked><span>10</span></label>
+      <label><input type="radio" name="qtd" value="20"><span>20</span></label>
+      <label><input type="radio" name="qtd" value="0"><span>Todas</span></label>
+    </fieldset>
+    <h2>Escolha para jogar</h2>
+    <div id="regioes"></div>
+    <button class="regiao sud" id="abrir-sudoku"><b>Sudoku</b><small>Três níveis, também sem vidas</small></button>
+    <button class="link" id="abrir-album">Ver meu álbum de bandeiras</button>
+  </section>
+
+  <section id="jogo" class="tela" hidden>
+    <header class="barra">
+      <button class="icone" id="sair" aria-label="Sair da rodada">✕</button>
+      <div class="trilho" aria-hidden="true"><i id="progresso"></i></div>
+      <span id="contador"></span>
+      <button class="icone" id="som" aria-label="Som" aria-pressed="true"></button>
+    </header>
+    <div class="palco"><div class="mastro"></div><img id="bandeira" alt="Bandeira para adivinhar" draggable="false"></div>
+    <p id="aviso" role="status" aria-live="polite"></p>
+    <div id="resposta"></div>
+    <div id="acoes"></div>
+  </section>
+
+  <section id="fim" class="tela" hidden>
+    <h1 id="fim-titulo"></h1><p id="fim-texto"></p>
+    <div id="erradas"></div>
+    <div class="pilha" id="fim-acoes"></div>
+  </section>
+
+  <section id="album" class="tela" hidden>
+    <header class="barra"><button class="icone" id="fechar-album" aria-label="Voltar">←</button><h1 id="album-titulo"></h1></header>
+    <p>A bandeira entra aqui quando você acerta o país.</p>
+    <div id="grade"></div>
+  </section>
+
+  <section id="sudoku" class="tela" hidden>
+    <header class="barra"><button class="icone" id="fechar-sudoku" aria-label="Voltar">←</button><h1>Sudoku</h1><span id="tempo">0:00</span></header>
+    <div class="linha"><select id="nivel" aria-label="Nível"></select><button class="botao claro" id="sud-novo">Novo jogo</button></div>
+    <div id="tabuleiro"></div>
+    <p id="sud-aviso" class="sud-aviso" role="status" aria-live="polite"></p>
+    <div id="numeros"></div>
+    <div class="ferramentas"><button id="sud-voltar">Desfazer</button><button id="sud-apagar">Apagar</button><button id="sud-notas" aria-pressed="false">Notas: não</button><button id="sud-dica">Dica</button></div>
+  </section>
+</main>
+<script src="paises.js"></script>
+<script src="jogo.js"></script>
+<script src="sudoku.js"></script>
+</body>
+</html>
