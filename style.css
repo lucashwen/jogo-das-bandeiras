@@ -17,7 +17,7 @@ h2{font-size:1.15rem;font-weight:700;margin-top:6px}
 .seg input{position:absolute;opacity:0}
 .seg span{display:block;text-align:center;padding:10px 4px;border-radius:11px;font-weight:700}
 .seg input:checked+span{background:var(--tinta);color:#fff}
-#regioes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#regioes,#lista-niveis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .regiao{background:var(--papel);border-radius:16px;padding:12px;text-align:left;display:grid;gap:8px}
 .regiao:first-child{grid-column:1/-1;background:var(--sol)}
 .regiao b{font-size:1.15rem;font-weight:800;line-height:1.1}
