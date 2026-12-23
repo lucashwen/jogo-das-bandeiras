@@ -11,23 +11,31 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="capa.css?v=6">
 </head>
 <body>
 <main id="app">
-  <section id="inicio" class="tela">
-    <header class="topo-inicio">
+  <section id="capa" class="tela">
+    <header>
       <h1>Que bandeira é essa?</h1>
-      <p>Sem vidas. Vai até acabar todas as bandeiras.</p>
+      <p>Escolha um jogo. Ninguém perde vida.</p>
     </header>
+    <button class="cartaz amarelo" id="jogar-bandeiras"><span id="capa-bandeiras"></span><b>Bandeiras</b><small>195 países, três modos</small></button>
+    <button class="cartaz azul" id="jogar-mapa"><canvas id="capa-mapa" width="720" height="418"></canvas><b>Achar no mapa</b><small>Leia o nome, toque no país</small></button>
+    <button class="cartaz escuro" id="abrir-sudoku"><span id="capa-sudoku"></span><b>Sudoku</b><small>Fácil, médio e difícil</small></button>
+    <button class="link" id="abrir-album">Ver meu álbum de bandeiras</button>
+  </section>
+
+  <section id="inicio" class="tela" hidden>
+    <header class="barra"><button class="icone" id="fechar-inicio" aria-label="Voltar">←</button><h1 id="inicio-titulo">Bandeiras</h1></header>
     <fieldset class="seg" id="modo"><legend>Modo de jogo</legend>
       <label><input type="radio" name="modo" value="bandeiras" checked><span>Achar a bandeira</span></label>
       <label><input type="radio" name="modo" value="opcoes"><span>Achar o nome</span></label>
       <label><input type="radio" name="modo" value="letras"><span>Montar o nome</span></label>
+      <input type="radio" name="modo" value="mapa" hidden>
     </fieldset>
     <h2>Escolha o continente</h2>
     <div id="regioes"></div>
-    <button class="regiao sud" id="abrir-sudoku"><b>Sudoku</b><small>Três níveis, também sem vidas</small></button>
-    <button class="link" id="abrir-album">Ver meu álbum de bandeiras</button>
   </section>
 
   <section id="niveis" class="tela" hidden>
@@ -73,5 +81,7 @@
 <script src="paises.js?v=5"></script>
 <script src="jogo.js?v=5"></script>
 <script src="sudoku.js?v=5"></script>
+<script src="mapa.js?v=6"></script>
+<script src="capa.js?v=6"></script>
 </body>
 </html>
