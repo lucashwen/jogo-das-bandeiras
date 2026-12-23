@@ -12,7 +12,6 @@ const REGIOES = [
 // bandeiras praticamente iguais: nunca aparecem juntas nas opções
 const GEMEAS = [['td','ro'], ['id','mc']];
 const lista = PAISES.map(([id, nome, reg, sub]) => ({ id, nome, reg, sub }));
-const porId = Object.fromEntries(lista.map(p => [p.id, p]));
 const img = id => `https://cdn.jsdelivr.net/npm/flag-icons@7.9.0/flags/4x3/${id}.svg`;
 
 const ler = (k, v) => { try { return JSON.parse(localStorage.getItem('bandeiras.' + k)) ?? v; } catch { return v; } };
@@ -25,7 +24,7 @@ let timer;
 const embaralhar = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const botao = (cls, txt, fn) => { const b = el('button', cls, txt); b.type = 'button'; b.onclick = fn; return b; };
-const limpar = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+const limpar = s => s.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
 const gemeas = (a, b) => GEMEAS.some(g => g.includes(a) && g.includes(b));
 
 let audio;
@@ -62,10 +61,9 @@ function inicio() {
   tela('inicio');
 }
 
-function comecar(ps, tudo) {
-  const n = tudo ? 0 : +document.querySelector('[name=qtd]:checked').value;
-  const fila = embaralhar(ps);
-  r = { ps, tudo, fila: n ? fila.slice(0, n) : fila, i: 0, certas: 0, erradas: [], modo: document.querySelector('[name=modo]:checked').value };
+// sempre passa por todas as bandeiras do grupo escolhido
+function comecar(ps) {
+  r = { ps, fila: embaralhar(ps), i: 0, certas: 0, erradas: [], modo: document.querySelector('[name=modo]:checked').value };
   tela('jogo'); pergunta();
 }
 
@@ -105,7 +103,7 @@ function montarOpcoes(p) {
       const ok = o === p; resolver(ok);
       [...g.children].forEach((c, i) => c.classList.add(ops[i] === p ? 'certo' : c === b ? 'errado' : 'apagada'));
       if (ok) { aviso('Acertou!', 'certo'); timer = setTimeout(proxima, 850); }
-      else { aviso(`Essa é: ${p.nome}`, 'errado'); $('acoes').replaceChildren(botao('botao', 'Próxima bandeira', proxima)); }
+      else { aviso(`Essa é: ${p.nome}`, 'errado'); $('acoes').replaceChildren(botao('botao', 'Próxima bandeira', proxima)); timer = setTimeout(proxima, 2200); }
     });
     g.append(b);
   });
@@ -145,7 +143,7 @@ function montarLetras(p) {
   const pular = () => {
     if (r.feito) return;
     resolver(false); quadro.remove(); nome.remove(); aviso(`Essa é: ${p.nome}`, 'errado');
-    $('acoes').replaceChildren(botao('botao', 'Próxima bandeira', proxima));
+    $('acoes').replaceChildren(botao('botao', 'Próxima bandeira', proxima)); timer = setTimeout(proxima, 2200);
   };
   r.tecla = k => {
     if (k === 'Backspace') { for (let i = casas.length - 1; i >= 0; i--) if (casas[i] && !casas[i].dica) return tirar(i); return; }
@@ -164,14 +162,14 @@ function figura(p, escondida) {
 }
 
 function fim() {
-  const n = r.certas + r.erradas.length, { ps, erradas, certas, tudo } = r;
+  const n = r.certas + r.erradas.length, { ps, erradas, certas } = r;
   if (!n) return inicio();
   $('fim-titulo').textContent = `${certas} de ${n}`;
   $('fim-texto').textContent = erradas.length ? 'Estas foram as que você errou:' : 'Você acertou todas!';
   $('erradas').replaceChildren(...erradas.map(p => figura(p)));
   $('fim-acoes').replaceChildren(
-    ...(erradas.length ? [botao('botao', 'Treinar as que errei', () => comecar(erradas, true))] : []),
-    botao(erradas.length ? 'botao claro' : 'botao', 'Jogar de novo', () => comecar(ps, tudo)),
+    ...(erradas.length ? [botao('botao', 'Treinar as que errei', () => comecar(erradas))] : []),
+    botao(erradas.length ? 'botao claro' : 'botao', 'Jogar de novo', () => comecar(ps)),
     botao('link', 'Voltar ao início', inicio));
   tela('fim'); toque([523, 659, 784]);
 }
@@ -183,10 +181,9 @@ $('abrir-album').onclick = () => {
   $('grade').replaceChildren(...lista.map(p => figura(p, !album.has(p.id)))); tela('album');
 };
 $('fechar-album').onclick = inicio;
-['modo', 'qtd'].forEach(n => {
-  const s = ler(n), i = document.querySelector(`[name=${n}][value="${s}"]`); if (i) i.checked = true;
-  $(n).onchange = e => gravar(n, e.target.value);
-});
+const modoSalvo = document.querySelector(`[name=modo][value="${ler('modo')}"]`);
+if (modoSalvo) modoSalvo.checked = true;
+$('modo').onchange = e => gravar('modo', e.target.value);
 addEventListener('keydown', e => {
   if (!r || $('jogo').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   if (r.feito) { if (e.key === 'Enter' && $('acoes').firstChild) { e.preventDefault(); proxima(); } return; }
