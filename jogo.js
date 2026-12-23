@@ -69,20 +69,31 @@ function inicio() {
 }
 
 /* ---- níveis ---- */
-const POR_NIVEL = 10;
+const POR_NIVEL = 10, NIVEIS_MUNDO = 10; // o mundo tem sempre 10 níveis, do mais fácil ao mais difícil
 const recordes = ler('niveis', {}), tempos = ler('tempos', {}); // melhores acertos e melhores tempos (em segundos)
+if (!ler('mundo10')) { // os níveis do mundo mudaram de tamanho: zera só os recordes antigos deles
+  [recordes, tempos].forEach(o => Object.keys(o).forEach(k => { if (/^mundo-\d/.test(k)) delete o[k]; }));
+  gravar('niveis', recordes); gravar('tempos', tempos); gravar('mundo10', true);
+}
+const estrelas = (certas, total) => { // 3 = todas, 2 = 80%, 1 = metade
+  const n = certas == null ? 0 : certas >= total ? 3 : certas >= total * .8 ? 2 : certas >= total / 2 ? 1 : 0, e = el('span', 'estrelas');
+  for (let i = 0; i < 3; i++) e.append(el('i', i < n ? 'cheia' : '', '★'));
+  e.setAttribute('role', 'img'); e.setAttribute('aria-label', `${n} de 3 estrelas`); return e;
+};
 const modoAtual = () => document.querySelector('[name=modo]:checked').value;
 const minutos = t => `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
 let grupo = null; // continente aberto: { id, nome, ps, niveis }
-function dividir(ps) {
+function dividir(ps, id) {
   const ordem = [...FAMOSAS, ...MEDIAS], peso = p => (ordem.indexOf(p.id) + 1) || 999;
   const a = [...ps].sort((x, y) => peso(x) - peso(y)), niveis = [];
+  if (id === 'mundo') { const corte = i => Math.round(i * a.length / NIVEIS_MUNDO); return Array.from({ length: NIVEIS_MUNDO }, (_, i) => a.slice(corte(i), corte(i + 1))); }
   while (a.length) niveis.push(a.splice(0, POR_NIVEL));
   if (niveis.length > 1 && niveis.at(-1).length < 4) niveis.at(-2).push(...niveis.pop());
   return niveis;
 }
 function abrirNiveis(id, nome, ps) {
-  r = null; grupo = { id, nome, ps, niveis: dividir(ps) };
+  r = null; grupo = { id, nome, ps, niveis: dividir(ps, id) };
+  const coisas = modoAtual() === 'mapa' ? 'países' : 'bandeiras', dificuldade = i => id !== 'mundo' ? '' : ['Fácil', 'Fácil', 'Fácil', 'Médio', 'Médio', 'Médio', 'Difícil', 'Difícil', 'Muito difícil', 'Muito difícil'][i] + ' · ';
   $('niveis-titulo').textContent = nome;
   const cartao = (titulo, texto, caps, fn) => {
     const b = botao('regiao', null, fn), m = el('span', 'mini');
@@ -90,35 +101,39 @@ function abrirNiveis(id, nome, ps) {
     b.append(m, el('b', '', titulo), el('small', '', texto)); return b;
   };
   const melhor = n => { const t = tempos[`${id}-${n}-${modoAtual()}`]; return t == null ? '' : ` · ${minutos(t)}`; };
+  const todas = cartao('Todas seguidas', `${ps.length} ${coisas} sem parar${melhor('todas')}`, grupo.niveis.flat().slice(0, 6), () => comecar(ps));
+  todas.classList.add('larga');
   $('lista-niveis').replaceChildren(
-    cartao('Todas seguidas', `${ps.length} bandeiras, uma atrás da outra${melhor('todas')}`, grupo.niveis.flat().slice(0, 6), () => comecar(ps)),
     ...grupo.niveis.map((n, i) => {
       const m = recordes[`${id}-${i}`];
-      return cartao(`Nível ${i + 1}`, (m == null ? `${n.length} bandeiras` : m >= n.length ? 'Completo!' : `${m} de ${n.length}`) + melhor(i), n.slice(0, 3), () => comecar(n, i));
-    }));
+      const b = cartao(`Nível ${i + 1}`, dificuldade(i) + (m == null ? `${n.length} ${coisas}` : `${m} de ${n.length}`) + melhor(i), n.slice(0, 3), () => comecar(n, i));
+      b.append(estrelas(m, n.length)); return b;
+    }), todas);
   tela('niveis');
 }
 
 // passa por todas as bandeiras recebidas; nivel só vem quando é um nível do continente
 function comecar(ps, nivel) {
-  r = { ps, nivel, fila: embaralhar(ps), i: 0, certas: 0, erradas: [], modo: modoAtual(), inicio: Date.now(), ops: new Map() };
+  r = { ps, nivel, fila: embaralhar(ps), i: 0, certas: 0, erradas: [], modo: modoAtual(), inicio: Date.now(), ops: new Map(), ajudas: { tirar: 3, certa: 1 } };
   document.querySelector('.palco').hidden = r.modo === 'bandeiras';
   tela('jogo'); cronometro(); pergunta();
 }
 
 const segundos = () => (Date.now() - r.inicio) / 1000 | 0;
-function cronometro() { if (r && !$('jogo').hidden) $('cronometro').textContent = minutos(segundos()); }
+function cronometro() { if (!r || $('jogo').hidden) return; $('cronometro').textContent = minutos(segundos()); if (r.prazo && !r.feito && Date.now() > r.prazo) r.esgotou(); }
 setInterval(cronometro, 250);
 
 function aviso(txt = '', cls = '') { $('aviso').textContent = txt; $('aviso').className = cls; }
 function placar() {
   $('contador').textContent = `${Math.min(r.i + 1, r.fila.length)}/${r.fila.length}`;
   $('progresso').style.width = (r.i + (r.feito ? 1 : 0)) / r.fila.length * 100 + '%';
+  $('meta').firstChild.style.width = r.certas / r.fila.length * 100 + '%';
+  [.5, .8, 1].forEach((x, i) => $('meta').children[i + 1].classList.toggle('cheia', r.certas >= r.fila.length * x));
 }
 
 function pergunta() {
   if (r.i >= r.fila.length) return fim();
-  const p = r.p = r.fila[r.i]; r.feito = false; r.errou = false;
+  const p = r.p = r.fila[r.i]; r.feito = false; r.errou = false; r.prazo = 0;
   aviso(); placar(); $('acoes').replaceChildren();
   const b = $('bandeira'); b.classList.remove('hastear'); b.src = img(p.id); void b.offsetWidth; b.classList.add('hastear');
   const depois = r.fila[r.i + 1]; // já deixa carregadas as próximas imagens
@@ -152,38 +167,37 @@ function sortear(p) {
   const ops = embaralhar([p, ...bandeira, ...embaralhar(nome)].slice(0, 4));
   r.ops.set(p, ops); return ops;
 }
-function montarOpcoes(p) {
-  const ops = sortear(p);
-  const g = el('div', 'opcoes');
-  ops.forEach(o => {
-    const b = botao('opcao', o.nome, () => {
-      if (r.feito) return;
-      const ok = o === p; resolver(ok);
-      [...g.children].forEach((c, i) => c.classList.add(ops[i] === p ? 'certo' : c === b ? 'errado' : 'apagada'));
-      if (ok) { aviso('Acertou!', 'certo'); timer = setTimeout(proxima, 850); }
-      else { aviso(`Essa é: ${p.nome}`, 'errado'); $('acoes').replaceChildren(botao('botao', 'Próxima bandeira', proxima)); timer = setTimeout(proxima, 2200); }
-    });
-    g.append(b);
-  });
-  $('resposta').replaceChildren(g);
-}
-
-/* ---- achar a bandeira: nome em cima, 4 bandeiras embaixo ---- */
-function montarBandeiras(p) {
-  const ops = sortear(p), g = el('div', 'opcoes duas');
+// tela de escolha: bandeira em cima e 4 nomes, ou nome em cima e 4 bandeiras
+const TEMPO = 20; // segundos por pergunta
+function escolha(p, porBandeira) {
+  const ops = sortear(p), g = el('div', 'opcoes duas'), capital = CAPITAIS[p.id];
+  const responder = b => {
+    if (r.feito) return;
+    const o = ops[[...g.children].indexOf(b)], ok = o === p; resolver(ok); prazo.classList.add('parado');
+    [...g.children].forEach((c, i) => c.classList.add(ops[i] === p ? 'certo' : c === b ? 'errado' : 'apagada'));
+    if (ok) { aviso(porBandeira || !capital ? 'Acertou!' : `Acertou! Capital: ${capital}`, 'certo'); $('acoes').replaceChildren(); timer = setTimeout(proxima, porBandeira ? 700 : 1100); return; }
+    aviso(!o ? `Acabou o tempo! Era: ${p.nome}` : porBandeira ? `Essa que você tocou é: ${o.nome}` : `Essa é: ${p.nome}`, 'errado');
+    $('acoes').replaceChildren(botao('botao', 'Próxima bandeira', proxima)); timer = setTimeout(proxima, 2200);
+  };
   ops.forEach((o, i) => {
-    const b = botao('opcao band', null, () => {
-      if (r.feito) return;
-      const ok = o === p; resolver(ok);
-      [...g.children].forEach((c, k) => c.classList.add(ops[k] === p ? 'certo' : c === b ? 'errado' : 'apagada'));
-      if (ok) { aviso('Acertou!', 'certo'); timer = setTimeout(proxima, 700); }
-      else { aviso(`Essa que você tocou é: ${o.nome}`, 'errado'); $('acoes').replaceChildren(botao('botao', 'Próxima bandeira', proxima)); timer = setTimeout(proxima, 2200); }
-    });
-    const m = el('img'); m.src = img(o.id); m.alt = ''; b.append(m); b.setAttribute('aria-label', `Bandeira ${i + 1}`);
+    const b = botao(porBandeira ? 'opcao band' : 'opcao', porBandeira ? null : o.nome, () => responder(b));
+    if (porBandeira) { const m = el('img'); m.src = img(o.id); m.alt = ''; b.append(m); b.setAttribute('aria-label', `Bandeira ${i + 1}`); }
     g.append(b);
   });
-  $('resposta').replaceChildren(el('h1', 'pais', p.nome), g);
+  const prazo = el('div', 'prazo'); prazo.append(el('i')); prazo.firstChild.style.animationDuration = TEMPO + 's';
+  const topo = porBandeira ? [el('h1', 'pais', p.nome), ...(capital ? [el('p', 'capital', `Capital: ${capital}`)] : [])] : [];
+  $('resposta').replaceChildren(...topo, prazo, g);
+  r.prazo = Date.now() + TEMPO * 1000; r.esgotou = () => responder(null);
+
+  const ajuda = (tipo, texto, fn) => { const b = botao('botao claro', `${texto} (${r.ajudas[tipo]})`, () => { if (r.feito || !r.ajudas[tipo]) return; r.ajudas[tipo]--; b.disabled = true; fn(); }); b.disabled = !r.ajudas[tipo]; return b; };
+  const l = el('div', 'linha ajudas');
+  l.append(
+    ajuda('tirar', 'Tirar 2 erradas', () => embaralhar([...g.children].filter((c, i) => ops[i] !== p)).slice(0, 2).forEach(c => { c.disabled = true; c.classList.add('apagada'); })),
+    ajuda('certa', 'Mostrar a certa', () => responder(g.children[ops.indexOf(p)])));
+  $('acoes').replaceChildren(l);
 }
+function montarOpcoes(p) { escolha(p, false); }
+function montarBandeiras(p) { escolha(p, true); }
 
 /* ---- montar o nome ---- */
 function montarLetras(p) {
@@ -248,7 +262,7 @@ function fim() {
   if (acabou && certas > (recordes[chave] ?? -1)) { recordes[chave] = certas; gravar('niveis', recordes); }
   const seguinte = acabou && niveis[nivel + 1];
   $('fim-titulo').textContent = nivel == null ? `${certas} de ${n}` : `Nível ${nivel + 1}: ${certas} de ${n}`;
-  $('fim-texto').replaceChildren(el('b', '', relogio), el('br'), erradas.length ? 'Estas foram as que você errou:' : 'Você acertou todas!');
+  $('fim-texto').replaceChildren(...(acabou ? [estrelas(certas, n), el('br')] : []), el('b', '', relogio), el('br'), erradas.length ? 'Estas foram as que você errou:' : 'Você acertou todas!');
   $('erradas').replaceChildren(...erradas.map(p => figura(p)));
   $('fim-acoes').replaceChildren(
     ...(seguinte ? [botao('botao', `Ir para o nível ${nivel + 2}`, () => comecar(seguinte, nivel + 1))] : []),
