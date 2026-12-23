@@ -10,7 +10,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M7 3v27' stroke='%2312303b' stroke-width='3' stroke-linecap='round'/><path d='M9 5h19l-5 6 5 6H9z' fill='%23ffc531'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <main id="app">
@@ -19,8 +19,9 @@
       <h1>Que bandeira é essa?</h1>
       <p>Sem vidas. Vai até acabar todas as bandeiras.</p>
     </header>
-    <fieldset class="seg" id="modo"><legend>Como responder</legend>
-      <label><input type="radio" name="modo" value="opcoes" checked><span>4 opções</span></label>
+    <fieldset class="seg" id="modo"><legend>Modo de jogo</legend>
+      <label><input type="radio" name="modo" value="bandeiras" checked><span>Achar a bandeira</span></label>
+      <label><input type="radio" name="modo" value="opcoes"><span>Achar o nome</span></label>
       <label><input type="radio" name="modo" value="letras"><span>Montar o nome</span></label>
     </fieldset>
     <h2>Escolha o continente</h2>
@@ -38,6 +39,7 @@
     <header class="barra">
       <button class="icone" id="sair" aria-label="Sair da rodada">✕</button>
       <div class="trilho" aria-hidden="true"><i id="progresso"></i></div>
+      <span id="cronometro" aria-label="Tempo">0:00</span>
       <span id="contador"></span>
       <button class="icone" id="som" aria-label="Som" aria-pressed="true"></button>
     </header>
@@ -68,8 +70,8 @@
     <div class="ferramentas"><button id="sud-voltar">Desfazer</button><button id="sud-apagar">Apagar</button><button id="sud-notas" aria-pressed="false">Notas: não</button><button id="sud-dica">Dica</button></div>
   </section>
 </main>
-<script src="paises.js"></script>
-<script src="jogo.js"></script>
-<script src="sudoku.js"></script>
+<script src="paises.js?v=5"></script>
+<script src="jogo.js?v=5"></script>
+<script src="sudoku.js?v=5"></script>
 </body>
 </html>
