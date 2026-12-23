@@ -1,5 +1,7 @@
 const $ = id => document.getElementById(id);
 const FAMOSAS = 'br ar us ca mx pt es fr it de gb jp cn kr in ru au za eg ch se no gr tr uy cl co pe ve py bo jm cu nl be ie il sa ng ma ua pl dk fi nz'.split(' ');
+// depois das famosas, da mais conhecida para a menos conhecida (as que faltam aqui vão para os últimos níveis)
+const MEDIAS = 'hr at ro cz hu is rs sk si bg al by lt lv ee cy mt mc va lu ba mk me ec cr pa do ht gt hn sv ni tt bs bb sy iq ir af pk bd th vn id my ph sg ae qa kw lb jo kz np lk mn kh kp cm ci sn gh ke et ao mz cv tn dz ly sd cd tz ug zw mg na so pg fj ws to'.split(' ');
 const REGIOES = [
   ['mundo', 'Mundo inteiro', ['br','jp','za','ca','kr','jm'], () => true],
   ['famosas', 'Mais famosas', ['us','fr','ar'], p => FAMOSAS.includes(p.id)],
@@ -11,6 +13,11 @@ const REGIOES = [
 ];
 // bandeiras praticamente iguais: nunca aparecem juntas nas opções
 const GEMEAS = [['td','ro'], ['id','mc']];
+// bandeiras que dá para confundir: aparecem como opção uma da outra
+const PARECIDAS = `ie ci it|in ne|nl lu py hr|ru sk si rs|no is dk se fi|au nz fj tv gb|pl mc id sg|at lv pe lb|be de|be td ro md ad|co ec ve
+ar uy hn sv ni gt|ml gn sn cm|gh bo et lt|eg iq sy ye|jo ps sd kw ae|qa bh|tr tn mv pk|cu cz ph bs|us lr my cl|jp bd pw|th cr kp|hu bg ir tj|it mx hu
+fr nl it|lt mm|za vu|ke mw ss|bj gw mg|st gw gh|tz na cg kn|ge gb ch to dk|cn vn kg ma|so fm vn|sl uz ls gm|ga rw sl|ua kz pw|mr pk dz sa|dm gd|jm tz|vc bb lc
+al me|kh la th|az uz ly|mh nr|ee bw|ht li|cd ba|sm ar|kr jp|zw ug|zm mr|om ae|bi jm|tt kn|cv nr|pt es`.split(/[|\n]/).map(g => g.split(' '));
 const lista = PAISES.map(([id, nome, reg, sub]) => ({ id, nome, reg, sub }));
 const img = id => `https://cdn.jsdelivr.net/npm/flag-icons@7.9.0/flags/4x3/${id}.svg`;
 
@@ -53,7 +60,7 @@ function tela(id) {
 function inicio() {
   r = null;
   $('regioes').replaceChildren(...REGIOES.map(([id, nome, caps, f]) => {
-    const ps = lista.filter(f), b = botao('regiao', null, () => comecar(ps));
+    const ps = lista.filter(f), b = botao('regiao', null, () => abrirNiveis(id, nome, ps));
     const m = el('span', 'mini'); caps.forEach(c => { const i = el('img'); i.src = img(c); i.alt = ''; m.append(i); });
     b.append(m, el('b', '', nome), el('small', '', `${ps.filter(p => album.has(p.id)).length} de ${ps.length} no álbum`));
     return b;
@@ -61,9 +68,37 @@ function inicio() {
   tela('inicio');
 }
 
-// sempre passa por todas as bandeiras do grupo escolhido
-function comecar(ps) {
-  r = { ps, fila: embaralhar(ps), i: 0, certas: 0, erradas: [], modo: document.querySelector('[name=modo]:checked').value };
+/* ---- níveis ---- */
+const POR_NIVEL = 10;
+const recordes = ler('niveis', {});
+let grupo = null; // continente aberto: { id, nome, ps, niveis }
+function dividir(ps) {
+  const ordem = [...FAMOSAS, ...MEDIAS], peso = p => (ordem.indexOf(p.id) + 1) || 999;
+  const a = [...ps].sort((x, y) => peso(x) - peso(y)), niveis = [];
+  while (a.length) niveis.push(a.splice(0, POR_NIVEL));
+  if (niveis.length > 1 && niveis.at(-1).length < 4) niveis.at(-2).push(...niveis.pop());
+  return niveis;
+}
+function abrirNiveis(id, nome, ps) {
+  r = null; grupo = { id, nome, ps, niveis: dividir(ps) };
+  $('niveis-titulo').textContent = nome;
+  const cartao = (titulo, texto, caps, fn) => {
+    const b = botao('regiao', null, fn), m = el('span', 'mini');
+    caps.forEach(p => { const i = el('img'); i.src = img(p.id); i.alt = ''; m.append(i); });
+    b.append(m, el('b', '', titulo), el('small', '', texto)); return b;
+  };
+  $('lista-niveis').replaceChildren(
+    cartao('Todas seguidas', `${ps.length} bandeiras, uma atrás da outra`, grupo.niveis.flat().slice(0, 6), () => comecar(ps)),
+    ...grupo.niveis.map((n, i) => {
+      const m = recordes[`${id}-${i}`];
+      return cartao(`Nível ${i + 1}`, m == null ? `${n.length} bandeiras` : m >= n.length ? 'Completo!' : `Melhor: ${m} de ${n.length}`, n.slice(0, 3), () => comecar(n, i));
+    }));
+  tela('niveis');
+}
+
+// passa por todas as bandeiras recebidas; nivel só vem quando é um nível do continente
+function comecar(ps, nivel) {
+  r = { ps, nivel, fila: embaralhar(ps), i: 0, certas: 0, erradas: [], modo: document.querySelector('[name=modo]:checked').value };
   tela('jogo'); pergunta();
 }
 
@@ -91,11 +126,19 @@ function resolver(acertou) {
 function proxima() { clearTimeout(timer); r.i++; pergunta(); }
 
 /* ---- 4 opções ---- */
+// quanto dois nomes se parecem: pares de letras em comum + começo igual
+function parecido(a, b) {
+  a = limpar(a); b = limpar(b);
+  const pares = s => new Set([...s].slice(1).map((l, i) => s[i] + l)), x = pares(a), y = pares(b);
+  let inicio = 0; while (inicio < 5 && a[inicio] && a[inicio] === b[inicio]) inicio++;
+  return 2 * [...x].filter(q => y.has(q)).length / (x.size + y.size) + inicio * .12;
+}
 function montarOpcoes(p) {
-  const livres = lista.filter(x => x !== p && !gemeas(x.id, p.id));
-  const perto = embaralhar(livres.filter(x => x.sub === p.sub)).slice(0, 2);
-  const outros = embaralhar(livres.filter(x => x.reg === p.reg && !perto.includes(x)));
-  const ops = embaralhar([p, ...perto, ...outros].slice(0, 4));
+  // erradas: até 2 com bandeira parecida, o resto com nome parecido
+  const rivais = lista.filter(x => x !== p && !gemeas(x.id, p.id));
+  const bandeira = embaralhar(rivais.filter(x => PARECIDAS.some(g => g.includes(p.id) && g.includes(x.id)))).slice(0, 2);
+  const nome = rivais.filter(x => !bandeira.includes(x)).sort((a, b) => parecido(p.nome, b.nome) - parecido(p.nome, a.nome)).slice(0, 4);
+  const ops = embaralhar([p, ...bandeira, ...embaralhar(nome)].slice(0, 4));
   const g = el('div', 'opcoes');
   ops.forEach(o => {
     const b = botao('opcao', o.nome, () => {
@@ -162,15 +205,20 @@ function figura(p, escondida) {
 }
 
 function fim() {
-  const n = r.certas + r.erradas.length, { ps, erradas, certas } = r;
-  if (!n) return inicio();
-  $('fim-titulo').textContent = `${certas} de ${n}`;
+  const n = r.certas + r.erradas.length, { ps, erradas, certas, nivel } = r;
+  const { id, nome, ps: todas, niveis } = grupo, voltar = () => abrirNiveis(id, nome, todas);
+  if (!n) return voltar();
+  const acabou = nivel != null && n === ps.length, chave = `${id}-${nivel}`;
+  if (acabou && certas > (recordes[chave] ?? -1)) { recordes[chave] = certas; gravar('niveis', recordes); }
+  const seguinte = acabou && niveis[nivel + 1];
+  $('fim-titulo').textContent = nivel == null ? `${certas} de ${n}` : `Nível ${nivel + 1}: ${certas} de ${n}`;
   $('fim-texto').textContent = erradas.length ? 'Estas foram as que você errou:' : 'Você acertou todas!';
   $('erradas').replaceChildren(...erradas.map(p => figura(p)));
   $('fim-acoes').replaceChildren(
-    ...(erradas.length ? [botao('botao', 'Treinar as que errei', () => comecar(erradas))] : []),
-    botao(erradas.length ? 'botao claro' : 'botao', 'Jogar de novo', () => comecar(ps)),
-    botao('link', 'Voltar ao início', inicio));
+    ...(seguinte ? [botao('botao', `Ir para o nível ${nivel + 2}`, () => comecar(seguinte, nivel + 1))] : []),
+    ...(erradas.length ? [botao(seguinte ? 'botao claro' : 'botao', 'Treinar as que errei', () => comecar(erradas))] : []),
+    botao(seguinte || erradas.length ? 'botao claro' : 'botao', 'Jogar de novo', () => comecar(ps, nivel)),
+    botao('link', 'Ver os níveis', voltar));
   tela('fim'); toque([523, 659, 784]);
 }
 
@@ -181,6 +229,7 @@ $('abrir-album').onclick = () => {
   $('grade').replaceChildren(...lista.map(p => figura(p, !album.has(p.id)))); tela('album');
 };
 $('fechar-album').onclick = inicio;
+$('fechar-niveis').onclick = inicio;
 const modoSalvo = document.querySelector(`[name=modo][value="${ler('modo')}"]`);
 if (modoSalvo) modoSalvo.checked = true;
 $('modo').onchange = e => gravar('modo', e.target.value);
