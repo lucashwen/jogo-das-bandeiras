@@ -65,10 +65,11 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, deleteUser, onAu
 import { getDatabase, ref, set, onValue, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js';
 import { config } from './firebase.js';
 const $ = id => document.getElementById(id);
-// a chave fica guardada só no aparelho do ADM
+// o código do app fica no aparelho; o painel do dono também o publica no banco, para os outros aparelhos pedirem só o Google
 const achar = t => (t || '').match(/AIza[\w-]{35}/)?.[0];
 let salva; try { salva = achar(localStorage.getItem('bandeiras.adm')); } catch {}
-const chave = salva || await new Promise(ok => {
+const doBanco = async () => { try { return achar(await (await fetch(config.databaseURL + '/tela/chave.json', { cache: 'no-store' })).json()); } catch {} };
+const chave = salva || await doBanco() || await new Promise(ok => {
   $('chave').hidden = false;
   $('guardar').onclick = () => {
     const c = achar($('cola').value);
@@ -114,7 +115,7 @@ $('login').onclick = async () => {
   }
 };
 
-let parar = [];
+let parar = [], passou = false;
 onAuthStateChanged(auth, u => {
   parar.forEach(f => f()); parar = [];
   $('login').disabled = false; $('painel').hidden = true; $('entrar').hidden = false;
@@ -123,6 +124,7 @@ onAuthStateChanged(auth, u => {
   // quem decide se é o ADM são as regras do banco
   parar.push(onValue(ref(db, 'online'), s => {
     $('entrar').hidden = true; $('painel').hidden = false;
+    if (!passou) { passou = true; set(ref(db, 'tela/chave'), chave).catch(() => { passou = false; }); }
     const n = s.size; $('n').textContent = n; $('n-txt').textContent = n === 1 ? 'pessoa com o jogo aberto agora' : 'pessoas com o jogo aberto agora';
   }, async () => {
     $('erro').textContent = 'Essa conta não é a do ADM.';
