@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ADM do jogo</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="visual.css?v=10">
+<style>
+.tela{gap:14px}
+.bloco{background:#fff;border-radius:22px;padding:18px;display:grid;gap:12px}
+.bloco h2{margin:0}
+#gente{display:flex;align-items:baseline;gap:12px;background:var(--tinta);color:#fff}
+#gente b{font-size:4.4rem;line-height:.9;font-weight:800;color:var(--sol);font-variant-numeric:tabular-nums}
+textarea{font:700 1.3rem/1.25 var(--titulo);color:inherit;width:100%;min-height:92px;padding:12px 14px;border:2px solid var(--tinta);border-radius:14px;resize:vertical}
+.bt{min-height:50px;border-radius:14px;padding:8px 14px;font-weight:700;background:#e2f3f7}
+.bt.forte{background:var(--tinta);color:#fff}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#cores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#cores button{min-height:58px;padding:0;border-radius:14px;border:2px solid var(--borda);font-weight:700;font-size:.82rem}
+#cores [aria-pressed=true]{border:4px solid var(--tinta)}
+#status{position:sticky;bottom:12px;min-height:1.4em;text-align:center;font-weight:700}
+#status:not(:empty){background:var(--tinta);color:#fff;border-radius:14px;padding:10px}
+.agora{color:var(--suave);overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+  <section class="tela" id="chave" hidden>
+    <h1>ADM do jogo</h1>
+    <p>Só na primeira vez neste aparelho: abra as <a href="https://console.firebase.google.com/project/jogo-das-bandeiras-e38ac/settings/general" target="_blank" rel="noopener" style="color:inherit;font-weight:700">configurações do Firebase</a>, desça até o código que tem <b>apiKey</b>, toque em copiar e cole tudo aqui.</p>
+    <textarea id="cola" aria-label="Código copiado do Firebase" autocapitalize="off" spellcheck="false" style="font-size:1rem"></textarea>
+    <button class="bt forte" id="guardar">Continuar</button>
+    <p id="chave-erro" role="alert"></p>
+  </section>
+  <section class="tela" id="entrar" hidden>
+    <h1>ADM do jogo</h1>
+    <p>Só a conta Google do dono entra aqui.</p>
+    <button class="bt forte" id="login" disabled>Entrar com o Google</button>
+    <p id="erro" role="alert"></p>
+  </section>
+  <section class="tela" id="painel" hidden>
+    <h1>ADM do jogo</h1>
+    <div class="bloco" id="gente"><b id="n">0</b><span id="n-txt">com o jogo aberto agora</span></div>
+    <div class="bloco">
+      <h2><label for="txt">Recado gigante</label></h2>
+      <textarea id="txt" maxlength="80" placeholder="Escreva aqui"></textarea>
+      <div class="dois"><button class="bt forte" id="mandar">Mostrar pra todos</button><button class="bt" id="tirar">Tirar recado</button></div>
+      <p class="agora" id="agora"></p>
+    </div>
+    <div class="bloco"><h2>Cor do jogo</h2><div id="cores"></div></div>
+    <div class="bloco"><h2>Levar todo mundo para</h2>
+      <div class="dois" id="telas"></div>
+      <p class="agora">Quem estiver no meio de uma rodada sai dela.</p></div>
+    <a class="bt" href="./" target="_blank" style="text-align:center;color:inherit;display:grid;place-items:center">Abrir o jogo</a>
+    <button class="bt" id="sair">Sair do ADM</button>
+    <p id="status" role="status"></p>
+  </section>
+</main>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, deleteUser, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js';
+import { getDatabase, ref, set, onValue, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js';
+import { config } from './firebase.js';
+const $ = id => document.getElementById(id);
+// a chave fica guardada só no aparelho do ADM
+const achar = t => (t || '').match(/AIza[\w-]{35}/)?.[0];
+let salva; try { salva = achar(localStorage.getItem('bandeiras.adm')); } catch {}
+const chave = salva || await new Promise(ok => {
+  $('chave').hidden = false;
+  $('guardar').onclick = () => {
+    const c = achar($('cola').value);
+    if (!c) { $('chave-erro').textContent = 'Não achei a chave nesse texto. Copie o código inteiro que tem apiKey.'; return; }
+    try { localStorage.setItem('bandeiras.adm', c); } catch {}
+    $('chave').hidden = true; ok(c);
+  };
+});
+$('entrar').hidden = false;
+const app = initializeApp({ ...config, apiKey: chave }), auth = getAuth(app), db = getDatabase(app);
+
+const CORES = [['Original', ''], ['Rosa', '#ffc2d4'], ['Verde', '#b5e6b8'], ['Lilás', '#d6c8f7'], ['Laranja', '#ffc79a'], ['Amarelo', '#ffe58a'], ['Vermelho', '#ff9d94'], ['Cinza', '#d5dadd']];
+const TELAS = [['Capa', 'capa'], ['Bandeiras', 'bandeiras'], ['Achar no mapa', 'mapa'], ['Sudoku', 'sudoku'], ['Álbum', 'album']];
+
+let some;
+function aviso(t) { $('status').textContent = t; clearTimeout(some); some = setTimeout(() => $('status').textContent = '', 3000); }
+async function gravar(onde, valor, ok) {
+  try { await set(ref(db, 'tela/' + onde), valor); aviso(ok); }
+  catch { aviso('Não deu certo. Confira a internet e tente de novo.'); }
+}
+function botao(txt, fazer) { const b = document.createElement('button'); b.textContent = txt; b.onclick = fazer; return b; }
+
+for (const [nome, c] of CORES) {
+  const b = botao(nome, () => gravar('cor', c, 'Cor trocada.'));
+  b.dataset.cor = c; b.style.background = c || '#b4e1ea'; $('cores').append(b);
+}
+for (const [nome, p] of TELAS) { const b = botao(nome, () => gravar('ir', { p, n: serverTimestamp() }, `Todos foram para: ${nome}.`)); b.className = 'bt'; $('telas').append(b); }
+$('mandar').onclick = () => {
+  const txt = $('txt').value.trim();
+  if (!txt) { $('txt').focus(); return aviso('Escreva o recado primeiro.'); }
+  gravar('msg', { txt, n: serverTimestamp() }, 'Recado na tela de todos.');
+};
+$('tirar').onclick = () => gravar('msg', { txt: '', n: serverTimestamp() }, 'Recado tirado.');
+$('sair').onclick = () => signOut(auth);
+
+$('login').onclick = async () => {
+  $('erro').textContent = '';
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) {
+    if (/popup-closed|cancelled/.test(e.code)) return;
+    if (/api-key/.test(e.code)) { try { localStorage.removeItem('bandeiras.adm'); } catch {} location.reload(); return; }
+    $('erro').textContent = /popup-blocked/.test(e.code) ? 'O navegador bloqueou a janela do Google. Libere os pop-ups e toque de novo.' : 'Não consegui entrar. Abra este link no Chrome ou no Safari e tente de novo.';
+  }
+};
+
+let parar = [];
+onAuthStateChanged(auth, u => {
+  parar.forEach(f => f()); parar = [];
+  $('login').disabled = false; $('painel').hidden = true; $('entrar').hidden = false;
+  if (!u) return;
+  $('login').disabled = true;
+  // quem decide se é o ADM são as regras do banco
+  parar.push(onValue(ref(db, 'online'), s => {
+    $('entrar').hidden = true; $('painel').hidden = false;
+    const n = s.size; $('n').textContent = n; $('n-txt').textContent = n === 1 ? 'pessoa com o jogo aberto agora' : 'pessoas com o jogo aberto agora';
+  }, async () => {
+    $('erro').textContent = 'Essa conta não é a do ADM.';
+    try { await deleteUser(u); } catch { await signOut(auth); } // não guarda a conta de quem não é o ADM
+  }));
+  parar.push(onValue(ref(db, 'tela'), s => {
+    const t = s.val() || {}, m = t.msg ? t.msg.txt : 'Ana Julía';
+    $('agora').textContent = m ? `Na tela agora: ${m}` : 'Nenhum recado na tela.';
+    document.querySelectorAll('#cores button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cor === (t.cor || '')));
+  }));
+});
+</script>
+</body>
+</html>
