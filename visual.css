@@ -1,4 +1,5 @@
 /* Acabamento: fundo de globo, cartões com faixa de bandeiras, botões com relevo */
+#recado{position:fixed;inset:0;z-index:9;display:grid;place-content:center;width:100%;padding:0 4vw;text-align:center;white-space:pre-line;background:#12303bcc;color:#ffc531;font-weight:800;line-height:.95;letter-spacing:-.04em;transform:none}
 :root{--ceu:#b4e1ea;--borda:#12303b2e;--certo-b:#0e5530;--errado-b:#8f2314}
 body{background:var(--ceu) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 800' fill='none' stroke='%23fff' stroke-opacity='.42' stroke-width='2.5'%3E%3Ccircle cx='400' cy='400' r='396'/%3E%3Cellipse cx='400' cy='400' rx='270' ry='396'/%3E%3Cellipse cx='400' cy='400' rx='130' ry='396'/%3E%3Cpath d='M400 4v792M4 400h792M57 202h686M57 598h686M190 65h420M190 735h420'/%3E%3C/svg%3E") no-repeat center -210px/760px fixed}
 h1{letter-spacing:-.035em}
